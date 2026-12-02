@@ -1345,6 +1345,8 @@ class Compiler:
 
             index = 0
 
+
+            #checkar se o escolhido tem vizinh com move
             var_has_move = False
 
             for i in range(len(p_vars)):
@@ -1359,7 +1361,10 @@ class Compiler:
 
                 has_move = False
 
+                #caso o flag move ligado
                 if (move is not None):
+
+                    #ve se a variavel tem vizinho colorido
 
                     for x in move.adjacent(p_vars[i]):
 
@@ -1376,6 +1381,9 @@ class Compiler:
 
                 elif has_move and not var_has_move and len(used_colors) == size:
 
+                    # caso novo, somente com flag lgiado
+                    # diz se a escolhida tem vizinho com move
+
                     size = len(used_colors)
                     saved = used_colors
                     index = i
@@ -1388,6 +1396,8 @@ class Compiler:
                 c += 1
 
             if (var_has_move):
+
+                # verificar se vizinhos com move coloridos não estão nos proíbidos 
 
                 for x in move.adjacent(p_vars[index]):
 
