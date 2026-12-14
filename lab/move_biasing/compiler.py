@@ -23,6 +23,8 @@ FunctionDef.__str__ = str_FunctionDef
 
 # registradores dos argumentos, por ordem
 ARG_REGS = ['rdi', 'rsi', 'rdx', 'rcx', 'r8', 'r9']
+regs = {'rcx': 0, 'rdx': 1, 'rsi': 2, 'rdi': 3, 'r8': 4, 'r9': 5, 'r10': 6, 'rbx': 7, 'r12': 8,
+                 'r13': 9, 'r14': 10, 'rax': -1, 'rsp': -2, 'rbp': -3, 'r11': -4, 'r15': -5}
 
 Binding = tuple[Name, expr]
 Temporaries = list[Binding]
@@ -114,8 +116,27 @@ class Compiler:
 
                     new_args.append(self.shrink_exp(arg))
 
+
+                # EXT
+                # U adicionado
+                if f in self.function_arity:
+
+                    return Call(func=Name(id=(f + "U")), args=new_args, keywords=keywords)
+
+                # EXT
+                # estava faltando uma func nao definida
+
+                if (f != "print" and f != "input_int"):
+
+                    raise ValueError(f"'{f}' is not defined")
+
                 # o func nao passa pelo shrink_exp
                 # o nome de uma label, nao um valor
+
+                if ((f == "print" and len(args) != 1) or (f == "input_int" and len(args) != 0)):
+
+                    raise ValueError(f"'{f}' expects {1 if f == 'print' else 0} argument(s), got {len(args)}")
+
                 return Call(func=Name(id=f), args=new_args, keywords=keywords)
 
             case Name(id=n):
@@ -184,11 +205,17 @@ class Compiler:
 
                 return s
 
-    def check_def(self, fun: FunctionDef) -> None:
+    # Ext
+    # novo arg arity para verificar se ja foi definida a func
+    def check_def(self, fun: FunctionDef, arity: dict[str, int]) -> None:
 
         # so aceita parametros simples: def f(x, y)
         #max 6
         a = fun.args
+
+        if (fun.name in arity.keys() or fun.name == "print" or fun.name == "input_int"): # check se funcao ja foi definida com o nome
+        
+            raise ValueError(f"function '{fun.name}': already defined")
 
         if a.vararg or a.kwarg or a.defaults or a.kwonlyargs or a.posonlyargs or a.kw_defaults:
 
@@ -223,7 +250,7 @@ class Compiler:
 
                     raise ValueError(f"function '{s.name}' must be defined before the top-level code")
 
-                self.check_def(s)
+                self.check_def(s, self.function_arity)
 
                 self.function_arity[s.name] = len(s.args.args)
 
@@ -241,7 +268,11 @@ class Compiler:
 
                 fun_b.append(self.shrink_stmt(s_fun))
 
-            new_body.append(FunctionDef(name=fun.name, args=fun.args, body=fun_b, 
+
+            # EXT
+            # U para verificar função do usuario
+            # f geraria f_start e uma func f_start seria igual
+            new_body.append(FunctionDef(name=(fun.name + "U"), args=fun.args, body=fun_b, 
                                         decorator_list=[], returns=fun.returns)) 
 
         main_body = []
@@ -1272,6 +1303,18 @@ class Compiler:
 
                             graph.add_edge(instr.args[0], instr.args[1])
 
+                    if(type(instr.args[0]) == Reg and type(instr.args[1]) == Variable):
+
+                        if(regs[instr.args[0].id] >= 0):
+
+                            graph.add_edge(instr.args[0], instr.args[1])
+
+                    if(type(instr.args[0]) == Variable and type(instr.args[1]) == Reg):
+                    
+                        if(regs[instr.args[1].id] >= 0):
+
+                            graph.add_edge(instr.args[0], instr.args[1])
+
         return graph
 
     def build_interference_graph(self, p: X86Program) -> UndirectedAdjList:
@@ -1317,9 +1360,11 @@ class Compiler:
 
         # arg move para poder fazer move biasing
         # None se so tiver um arg para ficar igual antes nos casos sem move biasing
+
+        # para regs global
         
-        regs = {'rcx': 0, 'rdx': 1, 'rsi': 2, 'rdi': 3, 'r8': 4, 'r9': 5, 'r10': 6, 'rbx': 7, 'r12': 8,
-                 'r13': 9, 'r14': 10, 'rax': -1, 'rsp': -2, 'rbp': -3, 'r11': -4, 'r15': -5}
+        #regs = {'rcx': 0, 'rdx': 1, 'rsi': 2, 'rdi': 3, 'r8': 4, 'r9': 5, 'r10': 6, 'rbx': 7, 'r12': 8,
+        #         'r13': 9, 'r14': 10, 'rax': -1, 'rsp': -2, 'rbp': -3, 'r11': -4, 'r15': -5}
 
         color = {}
 
@@ -1328,6 +1373,17 @@ class Compiler:
             if isinstance(v, Reg):
 
                 color[v] = regs[v.id]
+
+
+        # preciso checkar o move graph
+        # mais abaixo se não tiver colorido não entra
+        if (move is not None):
+
+            for v in move.vertices():
+            
+                if isinstance(v, Reg):
+    
+                    color[v] = regs[v.id]
 
         p_vars = []
 
@@ -1346,7 +1402,7 @@ class Compiler:
             index = 0
 
 
-            #checkar se o escolhido tem vizinh com move
+            #checkar se o escolhido tem vizinho com move
             var_has_move = False
 
             for i in range(len(p_vars)):
@@ -1372,6 +1428,7 @@ class Compiler:
 
                             has_move = True
 
+                # original
                 if len(used_colors) > size:
 
                     size = len(used_colors)
@@ -1379,9 +1436,11 @@ class Compiler:
                     index = i
                     var_has_move = has_move
 
+
+                # desempate
                 elif has_move and not var_has_move and len(used_colors) == size:
 
-                    # caso novo, somente com flag lgiado
+                    # caso novo, somente com flag ligado
                     # diz se a escolhida tem vizinho com move
 
                     size = len(used_colors)
@@ -1431,9 +1490,6 @@ class Compiler:
             colors = self.color_graph(graph)
 
         home = {}
-
-        regs = {'rcx': 0, 'rdx': 1, 'rsi': 2, 'rdi': 3, 'r8': 4, 'r9': 5, 'r10': 6, 'rbx': 7, 'r12': 8,
-                            'r13': 9, 'r14': 10, 'rax': -1, 'rsp': -2, 'rbp': -3, 'r11': -4, 'r15': -5}
 
         inverted = {}
 
@@ -1846,6 +1902,8 @@ if __name__ == '__main__':
         if sys.argv[i] == '--registers':
 
             flag = i 
+
+        # flags do move biasing
 
         if sys.argv[i] == '--fmove-biasing':
         

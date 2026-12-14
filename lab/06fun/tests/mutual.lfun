@@ -11,7 +11,7 @@ def odd(n):
         return even(n - 1)
 
 x = input_int()
-if even(x) and not odd(x):
+if even(x):
     print(1)
 else:
     print(0)

@@ -1795,6 +1795,10 @@ if __name__ == '__main__':
     
     c = Compiler()
     prog = c.shrink(prog)
+
+    ##print("shrink")
+    ##print()
+
     prog = c.remove_complex_operands(prog)
     prog = c.explicate_control(prog)
     defs = c.select_instructions(prog)
