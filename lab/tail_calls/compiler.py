@@ -247,9 +247,9 @@ class Compiler:
             if isinstance(s, FunctionDef):
 
                 # um def depois de codigo de topo: em py a funcao ainda nao existiria
-                if main:
+                """if main:
 
-                    raise ValueError(f"function '{s.name}' must be defined before the top-level code")
+                    raise ValueError(f"function '{s.name}' must be defined before the top-level code")"""
 
                 self.check_def(s, self.function_arity)
 
@@ -1900,15 +1900,40 @@ class Compiler:
 
         prelude.append(Jump(f'{name}_start'))
 
-        conclusion = []
+        #igual para todos
 
-        conclusion.append(Instr('addq', [Immediate(offset), Reg('rsp')]))
+        pre_conclusion = []
+
+        pre_conclusion.append(Instr('addq', [Immediate(offset), Reg('rsp')]))
 
         for r in reversed(self.used_callee):
 
-            conclusion.append(Instr('popq', [Reg(r)]))
+            pre_conclusion.append(Instr('popq', [Reg(r)]))
 
-        conclusion.append(Instr('popq', [Reg('rbp')]))
+        pre_conclusion.append(Instr('popq', [Reg('rbp')]))
+
+        conclusion = [] + pre_conclusion
+
+        # checkar e substituir jumptail
+
+        for label, instrs in p.body.items():
+
+            new = []
+        
+            for i in instrs:
+        
+                if (isinstance(i, TailJump)):
+
+                    new.extend(pre_conclusion)
+                    
+                    new.append(Jump(i.func.id))
+
+                else:
+
+                    new.append(i)
+
+            p.body[label] = new
+
         conclusion.append(Instr('retq', []))
 
         blocks = {name: prelude} # bloco: o prólogo
@@ -2005,8 +2030,14 @@ class Compiler:
 
                 for inst in prog.body[atual]:
 
+                    # adicionar funcoes do tailjump
+
+                    if isinstance(inst, Jump) and inst.label in prog.entries:
+                        
+                        funcs.append(inst.label)
+
                     # se for um salto adicionar a lista de proximas visitas
-                    if isinstance(inst, Jump) or isinstance(inst, JumpIf):
+                    elif isinstance(inst, Jump) or isinstance(inst, JumpIf):
 
                         if (inst.label not in checked):
 

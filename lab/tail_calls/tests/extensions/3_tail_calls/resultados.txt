@@ -1,0 +1,2 @@
+sem_tail     compilador=block_rearrange  flags=[]  CRASH (exit 139, segfault: pilha estourou)  | linhas=59 jmp=6 movq=15 callq=3
+com_tail     compilador=tail_calls       flags=[]  OK  | linhas=58 jmp=6 movq=13 callq=2

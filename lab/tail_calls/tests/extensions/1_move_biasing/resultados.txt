@@ -1,0 +1,2 @@
+sem_move     compilador=tail_calls       flags=[--fno-move-biasing]  OK  | linhas=59 jmp=4 movq=18 callq=4
+com_move     compilador=tail_calls       flags=[--fmove-biasing]  OK  | linhas=55 jmp=4 movq=14 callq=4
