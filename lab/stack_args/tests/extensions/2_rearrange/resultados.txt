@@ -1,0 +1,2 @@
+sem_reblk    compilador=tail_calls       flags=[]  OK  | linhas=87 jmp=12 movq=14 callq=4
+com_reblk    compilador=tail_calls       flags=[--reblk]  OK  | linhas=78 jmp=3 movq=14 callq=4

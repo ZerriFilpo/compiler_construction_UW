@@ -1,0 +1,2 @@
+nenhuma      compilador=block_rearrange  flags=[]  CRASH (exit 139, segfault: pilha estourou)  | linhas=85 jmp=12 movq=16 callq=3
+tudo         compilador=tail_calls       flags=[--fmove-biasing --reblk]  OK  | linhas=70 jmp=3 movq=9 callq=2
